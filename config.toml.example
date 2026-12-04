@@ -37,6 +37,10 @@ addresses = ["localhost:1337"]
 # Set packet size in Bytes for SRT socket, 1316 Bytes is generally used for MPEG-TS the maximum is 1456 Bytes
 #packetSize = 1316
 
+# Streams whose MISB ST 0604 time stamps are further than this from the relay's clock are dropped.
+# Streams without time stamps are unaffected.
+#maxClockOffset = "10s"
+
 [api]
 # Set to false to disable the API endpoint
 #enabled = true

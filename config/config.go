@@ -11,6 +11,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 	"github.com/voc/srtrelay/auth"
+	"github.com/voc/srtrelay/timesync"
 )
 
 const MetricsNamespace = "srtrelay"
@@ -46,6 +47,9 @@ type AppConfig struct {
 
 	// max size of packets in bytes, default is 1316
 	PacketSize uint32 `toml:"packetSize"`
+
+	// Streams whose MISB ST 0604 time stamps are further than this from the relay's clock are dropped
+	MaxClockOffset auth.Duration `toml:"maxClockOffset"`
 }
 
 type AuthConfig struct {
@@ -85,6 +89,8 @@ func Parse(paths []string) (*Config, error) {
 			LatencyMs:  200,
 			Buffersize: 384000, // 1s @ 3Mbits/s
 			PacketSize: 1316,   // max is 1456
+
+			MaxClockOffset: auth.Duration(timesync.DefaultMaxClockOffset),
 		},
 		Auth: AuthConfig{
 			Type: "static",

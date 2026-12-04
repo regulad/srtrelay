@@ -6,6 +6,7 @@ syncClients = true
 packetSize = 1456
 lossMaxTTL= 50
 publicAddress = "dontlookmeup:5432"
+maxClockOffset = "30s"
 
 [api]
 enabled = false
