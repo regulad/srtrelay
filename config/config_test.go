@@ -23,6 +23,7 @@ func TestConfig(t *testing.T) {
 	assert.Equal(t, conf.App.LossMaxTTL, uint32(50))
 	assert.Equal(t, conf.App.PublicAddress, "dontlookmeup:5432")
 	assert.Equal(t, conf.App.MaxClockOffset, auth.Duration(30*time.Second))
+	assert.Equal(t, conf.App.DriftTolerance, auth.Duration(80*time.Millisecond))
 
 	assert.Equal(t, conf.API.Enabled, false)
 	assert.Equal(t, conf.API.Address, ":1234")
@@ -48,6 +49,7 @@ func TestDefaultConfig(t *testing.T) {
 	assert.Equal(t, conf.App.LossMaxTTL, uint32(0))
 	assert.Equal(t, conf.App.PublicAddress, "")
 	assert.Equal(t, conf.App.MaxClockOffset, auth.Duration(10*time.Second))
+	assert.Equal(t, conf.App.DriftTolerance, auth.Duration(50*time.Millisecond))
 
 	assert.Equal(t, conf.API.Enabled, true)
 	assert.Equal(t, conf.API.Address, ":8080")

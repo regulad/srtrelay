@@ -50,6 +50,9 @@ type AppConfig struct {
 
 	// Streams whose MISB ST 0604 time stamps are further than this from the relay's clock are dropped
 	MaxClockOffset auth.Duration `toml:"maxClockOffset"`
+
+	// Aligned streams that drift further than this from the others have their delay corrected
+	DriftTolerance auth.Duration `toml:"driftTolerance"`
 }
 
 type AuthConfig struct {
@@ -91,6 +94,7 @@ func Parse(paths []string) (*Config, error) {
 			PacketSize: 1316,   // max is 1456
 
 			MaxClockOffset: auth.Duration(timesync.DefaultMaxClockOffset),
+			DriftTolerance: auth.Duration(timesync.DefaultTolerance),
 		},
 		Auth: AuthConfig{
 			Type: "static",

@@ -41,6 +41,9 @@ addresses = ["localhost:1337"]
 # Streams without time stamps are unaffected.
 #maxClockOffset = "10s"
 
+# Aligned streams that drift further than this from the others have their delay corrected.
+#driftTolerance = "50ms"
+
 [api]
 # Set to false to disable the API endpoint
 #enabled = true

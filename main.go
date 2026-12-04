@@ -36,6 +36,8 @@ func parseFlags(conf *config.Config) {
 		`relay buffer size in bytes, determines maximum delay of a client`)
 	flags.DurationVar((*time.Duration)(&conf.App.MaxClockOffset), "maxclockoffset", time.Duration(conf.App.MaxClockOffset),
 		"drop streams whose MISB ST 0604 time stamps are further than this from the relay's clock")
+	flags.DurationVar((*time.Duration)(&conf.App.DriftTolerance), "drifttolerance", time.Duration(conf.App.DriftTolerance),
+		"correct the delay of aligned streams that drift further than this from the others")
 	flags.StringVar(&conf.Profile.Address, "pprof", "", "enable profiling server on given address")
 	_ = flags.Parse(os.Args[1:])
 	conf.App.Addresses = strings.Split(*addresses, ",")
@@ -83,6 +85,7 @@ func main() {
 	// align streams by their MISB ST 0604 time stamps
 	syncManager := timesync.NewManager(timesync.Config{
 		MaxClockOffset: time.Duration(conf.App.MaxClockOffset),
+		Tolerance:      time.Duration(conf.App.DriftTolerance),
 	})
 
 	serverConfig := srt.Config{
