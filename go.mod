@@ -3,6 +3,7 @@ module github.com/voc/srtrelay
 go 1.24
 
 require (
+	github.com/Eyevinn/mp4ff v0.64.0
 	github.com/IGLOU-EU/go-wildcard/v2 v2.1.0
 	github.com/Showmax/go-fqdn v1.0.0
 	github.com/datarhei/gosrt v0.9.0
