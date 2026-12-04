@@ -1,6 +1,6 @@
 module github.com/voc/srtrelay
 
-go 1.24
+go 1.25.0
 
 require (
 	github.com/IGLOU-EU/go-wildcard/v2 v2.1.0
@@ -22,7 +22,7 @@ require (
 	github.com/prometheus/common v0.66.1 // indirect
 	github.com/prometheus/procfs v0.16.1 // indirect
 	go.yaml.in/yaml/v2 v2.4.2 // indirect
-	golang.org/x/crypto v0.33.0 // indirect
-	golang.org/x/sys v0.35.0 // indirect
+	golang.org/x/crypto v0.52.0 // indirect
+	golang.org/x/sys v0.45.0 // indirect
 	google.golang.org/protobuf v1.36.8 // indirect
 )
