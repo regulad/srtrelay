@@ -30,7 +30,9 @@ const (
 var (
 	// UUIDH264 is the ASCII string MISPmicrosectime (ST 0604.3 Table 1)
 	UUIDH264 = [16]byte{'M', 'I', 'S', 'P', 'm', 'i', 'c', 'r', 'o', 's', 'e', 'c', 't', 'i', 'm', 'e'}
-	// UUIDH265 is a8687dd4-d759-3758-a5ce-f0338b6545f1 (ST 0604.4-13, as GStreamer's video-sei.h has it)
+	// UUIDH265 is a8687dd4-d759-3758-a5ce-f0338b6545f1, as GStreamer's video-sei.h has it
+	// (H265_MISP_MICROSECONDS). ST 0604.3 covers only MPEG-2 and H.264; ST 0604.4, which adds
+	// H.265, hasn't been read.
 	UUIDH265 = [16]byte{0xa8, 0x68, 0x7d, 0xd4, 0xd7, 0x59, 0x37, 0x58, 0xa5, 0xce, 0xf0, 0x33, 0x8b, 0x65, 0x45, 0xf1}
 )
 
