@@ -24,6 +24,7 @@ application = "foo"
 passwordParam = "pass"
 
 [misbSync]
+doMisbSync = true
 maxClockOffset = "30s"
 driftTolerance = "80ms"
 warnOnUndisciplinedClock = false

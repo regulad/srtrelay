@@ -33,6 +33,7 @@ func TestConfig(t *testing.T) {
 	assert.Equal(t, conf.Auth.HTTP.Application, "foo")
 	assert.Equal(t, conf.Auth.HTTP.PasswordParam, "pass")
 
+	assert.Equal(t, conf.MISBSync.DoMISBSync, true)
 	assert.Equal(t, conf.MISBSync.MaxClockOffset, auth.Duration(30*time.Second))
 	assert.Equal(t, conf.MISBSync.DriftTolerance, auth.Duration(80*time.Millisecond))
 	assert.Equal(t, conf.MISBSync.WarnOnUndisciplinedClock, false)
@@ -57,6 +58,7 @@ func TestDefaultConfig(t *testing.T) {
 	assert.Equal(t, conf.Auth.Type, "static")
 	assert.Equal(t, conf.Auth.Static.Allow[0], "*")
 
+	assert.Equal(t, conf.MISBSync.DoMISBSync, false)
 	assert.Equal(t, conf.MISBSync.MaxClockOffset, auth.Duration(10*time.Second))
 	assert.Equal(t, conf.MISBSync.DriftTolerance, auth.Duration(50*time.Millisecond))
 	assert.Equal(t, conf.MISBSync.WarnOnUndisciplinedClock, true)

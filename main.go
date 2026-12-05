@@ -82,13 +82,16 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// align streams by their MISB ST 0604 time stamps
-	syncManager := timesync.NewManager(timesync.Config{
-		MaxClockOffset: time.Duration(conf.MISBSync.MaxClockOffset),
-		Tolerance:      time.Duration(conf.MISBSync.DriftTolerance),
-	})
-	if conf.MISBSync.WarnOnUndisciplinedClock {
-		timesync.CheckClock()
+	// align streams by their MISB ST 0604 time stamps, if enabled
+	var syncManager *timesync.Manager
+	if conf.MISBSync.DoMISBSync {
+		syncManager = timesync.NewManager(timesync.Config{
+			MaxClockOffset: time.Duration(conf.MISBSync.MaxClockOffset),
+			Tolerance:      time.Duration(conf.MISBSync.DriftTolerance),
+		})
+		if conf.MISBSync.WarnOnUndisciplinedClock {
+			timesync.CheckClock()
+		}
 	}
 
 	serverConfig := srt.Config{
@@ -111,7 +114,9 @@ func main() {
 	// setup graceful shutdown
 	ctx, cancel := context.WithCancel(context.Background())
 	handleSignal(ctx, cancel)
-	go syncManager.Run(ctx)
+	if syncManager != nil {
+		go syncManager.Run(ctx)
+	}
 
 	// create server
 	srtServer := srt.NewServer(&serverConfig)

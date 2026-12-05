@@ -72,6 +72,12 @@ addresses = ["localhost:1337"]
 #passwordParam = "auth"
 
 [misbSync]
+# Align published streams by their MISB ST 0604 time stamps, holding each back as needed; streams
+# without them pass straight through. Off by default, since aligning can add latency.
+# When it's on, the host running the relay should have a disciplined clock, so that
+# maxClockOffset is enforced accurately.
+#doMisbSync = false
+
 # Streams whose MISB ST 0604 time stamps are further than this from the relay's clock are dropped.
 # Streams without time stamps are unaffected.
 #maxClockOffset = "10s"
@@ -79,6 +85,6 @@ addresses = ["localhost:1337"]
 # Aligned streams that drift further than this from the others have their delay corrected.
 #driftTolerance = "50ms"
 
-# Warn at startup if no time client disciplines the relay's clock, which maxClockOffset measures
-# streams against.
+# With doMisbSync on, warn at startup if no time client disciplines the relay's clock, which
+# maxClockOffset measures streams against.
 #warnOnUndisciplinedClock = true

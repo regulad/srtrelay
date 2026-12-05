@@ -69,14 +69,20 @@ type ProfileConfig struct {
 
 // MISBSyncConfig tunes the alignment of streams by their MISB ST 0604 time stamps
 type MISBSyncConfig struct {
+	// Align published streams by their MISB ST 0604 time stamps, holding each back as needed;
+	// streams without them pass straight through. Off by default, since aligning can add latency.
+	// When it's on, the host running the relay should have a disciplined clock, so that
+	// maxClockOffset is enforced accurately.
+	DoMISBSync bool `toml:"doMisbSync"`
+
 	// Streams whose MISB ST 0604 time stamps are further than this from the relay's clock are dropped
 	MaxClockOffset auth.Duration `toml:"maxClockOffset"`
 
 	// Aligned streams that drift further than this from the others have their delay corrected
 	DriftTolerance auth.Duration `toml:"driftTolerance"`
 
-	// Warn at startup if no time client disciplines the relay's clock, which maxClockOffset
-	// measures streams against
+	// With doMisbSync on, warn at startup if no time client disciplines the relay's clock, which
+	// maxClockOffset measures streams against
 	WarnOnUndisciplinedClock bool `toml:"warnOnUndisciplinedClock"`
 }
 
