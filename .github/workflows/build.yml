@@ -96,17 +96,26 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
 
-      # The Nix store, keyed on the flake's lock, and Go's module and build
-      # caches, keyed on go.sum. No garbage collection: nothing roots the dev
-      # shell, so a collection would take it out of the cache.
-      - name: Cache the Nix store and Go's caches
+      # The Nix store, keyed on the flake's lock. No garbage collection:
+      # nothing roots the dev shell, so a collection would take it out of the
+      # cache. Only the store: this action restores as root, and a path under
+      # the home directory would come back owned by root, ~/.cache with it,
+      # where Nix then can't write.
+      - name: Cache the Nix store
         uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
-          primary-key: nix-${{ matrix.platform }}-${{ hashFiles('src/flake.lock', 'src/go.sum') }}
-          restore-prefixes-first-match: nix-${{ matrix.platform }}-
-          paths: |
+          primary-key: nix-store-${{ matrix.platform }}-${{ hashFiles('src/flake.lock') }}
+          restore-prefixes-first-match: nix-store-${{ matrix.platform }}-
+
+      # Go's module and build caches, keyed on go.sum.
+      - name: Cache Go's modules and builds
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
             ~/go/pkg/mod
             ~/.cache/go-build
+          key: go-${{ matrix.platform }}-${{ hashFiles('src/go.sum') }}
+          restore-keys: go-${{ matrix.platform }}-
 
       - name: Test
         working-directory: src
