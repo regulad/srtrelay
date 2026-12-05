@@ -34,10 +34,14 @@ func parseFlags(conf *config.Config) {
 	flags.UintVar(&conf.App.LatencyMs, "latency", conf.App.LatencyMs, "srt protocol latency in ms")
 	flags.UintVar(&conf.App.Buffersize, "buffersize", conf.App.Buffersize,
 		`relay buffer size in bytes, determines maximum delay of a client`)
+	flags.BoolVar(&conf.MISBSync.DoMISBSync, "domisbsync", conf.MISBSync.DoMISBSync,
+		"align published streams by their MISB ST 0604 time stamps, which can add latency")
 	flags.DurationVar((*time.Duration)(&conf.MISBSync.MaxClockOffset), "maxclockoffset", time.Duration(conf.MISBSync.MaxClockOffset),
 		"drop streams whose MISB ST 0604 time stamps are further than this from the relay's clock")
 	flags.DurationVar((*time.Duration)(&conf.MISBSync.DriftTolerance), "drifttolerance", time.Duration(conf.MISBSync.DriftTolerance),
 		"correct the delay of aligned streams that drift further than this from the others")
+	flags.BoolVar(&conf.MISBSync.WarnOnUndisciplinedClock, "warnonundisciplinedclock", conf.MISBSync.WarnOnUndisciplinedClock,
+		"with -domisbsync, warn at startup if no time client disciplines the relay's clock")
 	flags.StringVar(&conf.Profile.Address, "pprof", "", "enable profiling server on given address")
 	_ = flags.Parse(os.Args[1:])
 	conf.App.Addresses = strings.Split(*addresses, ",")
