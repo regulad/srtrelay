@@ -361,6 +361,14 @@ func (s *Server) GetSocketStatistics() []*SocketStatistics {
 	return statistics
 }
 
+// GetSyncStatistics reports the alignment of the published streams, nil if sync is off
+func (s *Server) GetSyncStatistics() []timesync.StreamStatistics {
+	if s.config.Sync == nil {
+		return nil
+	}
+	return s.config.Sync.Statistics()
+}
+
 func getHostname() string {
 	name, err := fqdn.FqdnHostname()
 	if err != nil {

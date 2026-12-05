@@ -3,6 +3,7 @@ package timesync
 import (
 	"bytes"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -182,12 +183,12 @@ func TestManager_PassThrough(t *testing.T) {
 	if got := len(u.setter.(*fakeLine).delays); got != 0 {
 		t.Errorf("u's delay was set %d times, it should pass straight through", got)
 	}
-	if n := strings.Count(logs.String(), stateNoStamps); n != 1 {
+	if n := strings.Count(logs.String(), stateNoStamps.msg); n != 1 {
 		t.Errorf("warned %d times, want once:\n%s", n, logs)
 	}
 	warned := false
 	for line := range strings.SplitSeq(logs.String(), "\n") {
-		warned = warned || strings.Contains(line, "level=WARN msg=\""+stateNoStamps+"\"") && strings.Contains(line, "stream=u")
+		warned = warned || strings.Contains(line, "level=WARN msg=\""+stateNoStamps.msg+"\"") && strings.Contains(line, "stream=u")
 	}
 	if !warned {
 		t.Errorf("no warning for u:\n%s", logs)
@@ -220,8 +221,41 @@ func TestManager_ClockOffset(t *testing.T) {
 			t.Errorf("%s: Write returned %v, want ErrClockOffset", s.name, err)
 		}
 	}
-	if n := strings.Count(logs.String(), stateDropped); n != 2 {
+	if n := strings.Count(logs.String(), stateDropped.msg); n != 2 {
 		t.Errorf("warned %d times, want twice:\n%s", n, logs)
+	}
+}
+
+func TestManager_Statistics(t *testing.T) {
+	m := NewManager(Config{})
+	addArrival(t, m, timed("a", corpus.Streams[0], time.Second))
+	addArrival(t, m, timed("b", corpus.Streams[1], 1300*time.Millisecond))
+	addArrival(t, m, timed("late", corpus.Streams[0], 20*time.Second))
+	addArrival(t, m, arrival{"u", corpus.UntimedPath(), corpus.Start.Add(time.Second)})
+	settled(m, now0)
+
+	stats := make(map[string]StreamStatistics)
+	var names []string
+	for _, st := range m.Statistics() {
+		names = append(names, st.Name)
+		stats[st.Name] = st
+	}
+	if want := []string{"a", "b", "late", "u"}; !slices.Equal(names, want) {
+		t.Fatalf("streams %v, want %v", names, want)
+	}
+	for _, name := range []string{"a", "b"} {
+		if st := stats[name]; st.State != stateAligned.name || !st.Aligned || !st.HasLatency || st.Delay <= 0 {
+			t.Errorf("%s: %+v, want aligned, with a latency and a delay", name, st)
+		}
+	}
+	if a, b := stats["a"], stats["b"]; !within(a.Latency+a.Delay, b.Latency+b.Delay, time.Millisecond) {
+		t.Errorf("a presents with latency %v, b with %v", a.Latency+a.Delay, b.Latency+b.Delay)
+	}
+	if st := stats["late"]; st.State != stateDropped.name || !st.HasLatency || within(st.Latency, 0, DefaultMaxClockOffset) {
+		t.Errorf("late: %+v, want dropped, with its latency beyond maxClockOffset", st)
+	}
+	if st := stats["u"]; st.State != stateNoStamps.name || st.Aligned || st.HasLatency || st.Delay != 0 {
+		t.Errorf("u: %+v, want passing through, without a latency", st)
 	}
 }
 

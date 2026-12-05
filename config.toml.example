@@ -75,7 +75,8 @@ addresses = ["localhost:1337"]
 # Align published streams by their MISB ST 0604 time stamps, holding each back as needed; streams
 # without them pass straight through. Off by default, since aligning can add latency.
 # When it's on, the host running the relay should have a disciplined clock, so that
-# maxClockOffset is enforced accurately.
+# maxClockOffset is enforced accurately, and the API's /metrics reports each stream's
+# alignment as srtrelay_misb_sync_*.
 #doMisbSync = false
 
 # Streams whose MISB ST 0604 time stamps are further than this from the relay's clock are dropped.

@@ -50,19 +50,27 @@ const (
 	settle = time.Second
 )
 
-// States of a stream, as the log reports them
-const (
-	stateWaiting     = "passing through, waiting for time stamps"
-	stateNoStamps    = "passing through, no MISB ST 0604 time stamps"
-	stateNoClock     = "passing through, time stamps without a PCR to time them by"
-	stateSettling    = "passing through, aligning shortly"
-	stateTooFast     = "passing through, further ahead of the aligned streams than maxDelay"
-	stateTooSlow     = "passing through, raising the others' delay to align it would exceed maxDelay"
-	stateAligned     = "aligned"
-	stateStale       = "aligned, no recent time stamps"
-	stateDrifting    = "aligned, drifting"
-	stateUncorrected = "aligned, drifting further than maxDelay allows to correct"
-	stateDropped     = "dropped, time stamps too far from the relay's clock"
+// streamState is a state of a stream: a short name, which Statistics reports, and the message the
+// log reports
+type streamState struct {
+	name, msg string
+}
+
+func (s streamState) String() string { return s.msg }
+
+// States of a stream
+var (
+	stateWaiting     = streamState{"waiting", "passing through, waiting for time stamps"}
+	stateNoStamps    = streamState{"no_stamps", "passing through, no MISB ST 0604 time stamps"}
+	stateNoClock     = streamState{"no_clock", "passing through, time stamps without a PCR to time them by"}
+	stateSettling    = streamState{"settling", "passing through, aligning shortly"}
+	stateTooFast     = streamState{"too_fast", "passing through, further ahead of the aligned streams than maxDelay"}
+	stateTooSlow     = streamState{"too_slow", "passing through, raising the others' delay to align it would exceed maxDelay"}
+	stateAligned     = streamState{"aligned", "aligned"}
+	stateStale       = streamState{"stale", "aligned, no recent time stamps"}
+	stateDrifting    = streamState{"drifting", "aligned, drifting"}
+	stateUncorrected = streamState{"uncorrected", "aligned, drifting further than maxDelay allows to correct"}
+	stateDropped     = streamState{"dropped", "dropped, time stamps too far from the relay's clock"}
 )
 
 // ErrClockOffset is returned for a stream whose time stamps are too far from the relay's clock
@@ -87,7 +95,7 @@ type Stream struct {
 	delay   time.Duration
 	err     time.Duration // offset from the aligned streams at the last evaluation
 	strikes int
-	state   string
+	state   streamState
 	snap    Snapshot
 }
 
@@ -174,12 +182,48 @@ func (s *Stream) setDelay(d time.Duration) {
 }
 
 // report sets a stream's state, logging it if it changed
-func (m *Manager) report(s *Stream, level slog.Level, state string, args ...any) {
+func (m *Manager) report(s *Stream, level slog.Level, state streamState, args ...any) {
 	if s.state == state {
 		return
 	}
 	s.state = state
-	m.log.Log(context.Background(), level, state, append([]any{"stream", s.name}, args...)...)
+	m.log.Log(context.Background(), level, state.msg, append([]any{"stream", s.name}, args...)...)
+}
+
+// StreamStatistics is a stream's alignment as of the Manager's last evaluation
+type StreamStatistics struct {
+	Name string
+	// State is the stream's state, such as "aligned", "no_stamps" or "dropped"
+	State string
+	// Latency is from capture, by the stream's time stamps, to presentation, by the relay's
+	// clock, if HasLatency
+	Latency    time.Duration
+	HasLatency bool
+	// Delay is how long the relay holds the stream back
+	Delay time.Duration
+	// Offset is how far the stream is from the other aligned streams, if Aligned
+	Offset  time.Duration
+	Aligned bool
+}
+
+// Statistics reports the alignment of every stream, sorted by name
+func (m *Manager) Statistics() []StreamStatistics {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	stats := make([]StreamStatistics, 0, len(m.streams))
+	for _, name := range slices.Sorted(maps.Keys(m.streams)) {
+		s := m.streams[name]
+		stats = append(stats, StreamStatistics{
+			Name:       name,
+			State:      s.state.name,
+			Latency:    s.snap.Latency,
+			HasLatency: s.snap.Ready(),
+			Delay:      s.delay,
+			Offset:     s.err,
+			Aligned:    s.aligned,
+		})
+	}
+	return stats
 }
 
 // Run updates the delays until ctx is done
