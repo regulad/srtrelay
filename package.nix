@@ -14,7 +14,7 @@ buildGoModule rec {
   src = ./.;
   # NAR sha256 of `go mod vendor` output (Go 1.27.4), computed without Nix by a NAR serializer
   # that reproduced the previous hash from main's go.sum; `nix build` reports the value if it differs
-  vendorHash = "sha256-IGVlqo/1Sv9oDtknHgRpl73pMt95mXe3LplnRZc+HEo=";
+  vendorHash = "sha256-8Sr3waF4IUj5dItM3daGmD5eEBrha3BemnHa16vsyOc=";
   nativeCheckInputs = [ ffmpeg-headless ];
   meta = {
     description = "SRT relay server for distributing media streams to multiple clients";

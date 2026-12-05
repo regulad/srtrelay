@@ -87,6 +87,7 @@ func main() {
 		MaxClockOffset: time.Duration(conf.App.MaxClockOffset),
 		Tolerance:      time.Duration(conf.App.DriftTolerance),
 	})
+	timesync.CheckClock()
 
 	serverConfig := srt.Config{
 		Server: srt.ServerConfig{
