@@ -12,3 +12,8 @@ repository:
   # Topics: comma-and-space separated string, NOT a YAML list. Upstream's.
   topics: ffmpeg, multiplexer, relay, srt, streaming
   default_branch: ci
+  # No Dependabot on the fork: its alerts and security updates read the
+  # default branch, which here holds no go.mod, and upstream keeps the
+  # dependencies current.
+  enable_vulnerability_alerts: false
+  enable_automated_security_fixes: false
