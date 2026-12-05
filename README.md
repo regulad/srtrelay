@@ -11,7 +11,8 @@ branches:
 - `main` is upstream's `main`.
 
 [The workflow](.github/workflows/build.yml) builds with upstream's own
-`Makefile` and `Dockerfile`, untouched, for `linux/amd64` and `linux/arm64`.
+`Makefile`, in its Nix dev shell, and `Dockerfile`, untouched, for
+`linux/amd64` and `linux/arm64`.
 Every run keeps the binaries as its artifacts. A push to this branch builds
 `feat/sync` and publishes nothing; a manual run of **Build** takes any source
 ref, and publishes on request:

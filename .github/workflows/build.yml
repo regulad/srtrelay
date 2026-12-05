@@ -2,8 +2,8 @@
 # it. The source comes from feat/sync, the branch of voc/srtrelay#94 (or the
 # ref given to a manual run), never from this branch, and is built with
 # upstream's own Makefile and Dockerfile, untouched:
-# - binaries: `make test`, then `make srtrelay`, on a native runner for each
-#   architecture, kept as the run's artifacts;
+# - binaries: `make test`, then `make srtrelay`, in upstream's Nix dev shell,
+#   on a native runner for each architecture, kept as the run's artifacts;
 # - the image: upstream's Dockerfile, one platform per native runner. A manual
 #   run with `push` ticked pushes it to ghcr.io/regulad/srtrelay, tagged with
 #   the source commit's full hash, as regulad/RSSHub's ci branch tags its
@@ -68,6 +68,8 @@ jobs:
   binaries:
     needs: source
     strategy:
+      # Each architecture reports for itself.
+      fail-fast: false
       matrix:
         include:
           - runner: ubuntu-24.04
@@ -89,24 +91,33 @@ jobs:
           ref: ${{ needs.source.outputs.sha }}
           path: src
 
-      # The Go release go.mod names. setup-go caches the module downloads and
-      # the build cache, keyed on go.sum.
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      # Upstream's own CI environment: its flake's dev shell, which has Go and
+      # the ffprobe that mpegts's tests run.
+      - name: Install Nix
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      # The Nix store, keyed on the flake's lock, and Go's module and build
+      # caches, keyed on go.sum. No garbage collection: nothing roots the dev
+      # shell, so a collection would take it out of the cache.
+      - name: Cache the Nix store and Go's caches
+        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
-          go-version-file: src/go.mod
-          cache-dependency-path: src/go.sum
+          primary-key: nix-${{ matrix.platform }}-${{ hashFiles('src/flake.lock', 'src/go.sum') }}
+          restore-prefixes-first-match: nix-${{ matrix.platform }}-
+          paths: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
 
       - name: Test
         working-directory: src
-        run: make test
+        run: nix develop --command make test
 
       - name: Build
         working-directory: src
         run: |
-          make srtrelay
+          nix develop --command make srtrelay
           mv srtrelay "$RUNNER_TEMP/$NAME"
-          go version -m "$RUNNER_TEMP/$NAME" | grep -E 'GOARCH|GOAMD64|vcs.revision'
+          nix develop --command go version -m "$RUNNER_TEMP/$NAME" | grep -E 'GOARCH|GOAMD64|vcs.revision'
 
       # The binary itself, not a zip of it; its file name is the artifact's.
       - name: Keep the binary
