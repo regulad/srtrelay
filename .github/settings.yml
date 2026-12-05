@@ -1,0 +1,14 @@
+# Repository configuration, managed by the Settings app
+# (https://github.com/repository-settings/app). The shared defaults come from
+# regulad/.github; this file sets only what is this repository's own.
+_extends: .github
+
+repository:
+  name: srtrelay
+  description: >-
+    SRT relay server for distributing media streams to multiple clients.
+  homepage: ""
+  private: false
+  # Topics: comma-and-space separated string, NOT a YAML list. Upstream's.
+  topics: ffmpeg, multiplexer, relay, srt, streaming
+  default_branch: ci
