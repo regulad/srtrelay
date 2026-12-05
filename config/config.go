@@ -21,6 +21,8 @@ type Config struct {
 	Auth    AuthConfig    `toml:"auth"`
 	API     APIConfig     `toml:"api"`
 	Profile ProfileConfig `toml:"profile"`
+
+	MISBSync MISBSyncConfig `toml:"misbSync"`
 }
 
 type AppConfig struct {
@@ -47,12 +49,6 @@ type AppConfig struct {
 
 	// max size of packets in bytes, default is 1316
 	PacketSize uint32 `toml:"packetSize"`
-
-	// Streams whose MISB ST 0604 time stamps are further than this from the relay's clock are dropped
-	MaxClockOffset auth.Duration `toml:"maxClockOffset"`
-
-	// Aligned streams that drift further than this from the others have their delay corrected
-	DriftTolerance auth.Duration `toml:"driftTolerance"`
 }
 
 type AuthConfig struct {
@@ -69,6 +65,19 @@ type APIConfig struct {
 
 type ProfileConfig struct {
 	Address string `toml:"address"`
+}
+
+// MISBSyncConfig tunes the alignment of streams by their MISB ST 0604 time stamps
+type MISBSyncConfig struct {
+	// Streams whose MISB ST 0604 time stamps are further than this from the relay's clock are dropped
+	MaxClockOffset auth.Duration `toml:"maxClockOffset"`
+
+	// Aligned streams that drift further than this from the others have their delay corrected
+	DriftTolerance auth.Duration `toml:"driftTolerance"`
+
+	// Warn at startup if no time client disciplines the relay's clock, which maxClockOffset
+	// measures streams against
+	WarnOnUndisciplinedClock bool `toml:"warnOnUndisciplinedClock"`
 }
 
 // GetAuthenticator creates a new authenticator according to AuthConfig
@@ -92,9 +101,6 @@ func Parse(paths []string) (*Config, error) {
 			LatencyMs:  200,
 			Buffersize: 384000, // 1s @ 3Mbits/s
 			PacketSize: 1316,   // max is 1456
-
-			MaxClockOffset: auth.Duration(timesync.DefaultMaxClockOffset),
-			DriftTolerance: auth.Duration(timesync.DefaultTolerance),
 		},
 		Auth: AuthConfig{
 			Type: "static",
@@ -112,6 +118,11 @@ func Parse(paths []string) (*Config, error) {
 		API: APIConfig{
 			Enabled: true,
 			Address: ":8080",
+		},
+		MISBSync: MISBSyncConfig{
+			MaxClockOffset:           auth.Duration(timesync.DefaultMaxClockOffset),
+			DriftTolerance:           auth.Duration(timesync.DefaultTolerance),
+			WarnOnUndisciplinedClock: true,
 		},
 	}
 

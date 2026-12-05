@@ -6,8 +6,6 @@ syncClients = true
 packetSize = 1456
 lossMaxTTL= 50
 publicAddress = "dontlookmeup:5432"
-maxClockOffset = "30s"
-driftTolerance = "80ms"
 
 [api]
 enabled = false
@@ -24,3 +22,8 @@ url = "http://localhost:1235/publish"
 timeout = "5s"
 application = "foo"
 passwordParam = "pass"
+
+[misbSync]
+maxClockOffset = "30s"
+driftTolerance = "80ms"
+warnOnUndisciplinedClock = false

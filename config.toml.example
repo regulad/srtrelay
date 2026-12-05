@@ -37,13 +37,6 @@ addresses = ["localhost:1337"]
 # Set packet size in Bytes for SRT socket, 1316 Bytes is generally used for MPEG-TS the maximum is 1456 Bytes
 #packetSize = 1316
 
-# Streams whose MISB ST 0604 time stamps are further than this from the relay's clock are dropped.
-# Streams without time stamps are unaffected.
-#maxClockOffset = "10s"
-
-# Aligned streams that drift further than this from the others have their delay corrected.
-#driftTolerance = "50ms"
-
 [api]
 # Set to false to disable the API endpoint
 #enabled = true
@@ -77,3 +70,15 @@ addresses = ["localhost:1337"]
 
 # Key of the form-field to send the stream password in
 #passwordParam = "auth"
+
+[misbSync]
+# Streams whose MISB ST 0604 time stamps are further than this from the relay's clock are dropped.
+# Streams without time stamps are unaffected.
+#maxClockOffset = "10s"
+
+# Aligned streams that drift further than this from the others have their delay corrected.
+#driftTolerance = "50ms"
+
+# Warn at startup if no time client disciplines the relay's clock, which maxClockOffset measures
+# streams against.
+#warnOnUndisciplinedClock = true

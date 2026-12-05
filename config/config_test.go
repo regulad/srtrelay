@@ -22,8 +22,6 @@ func TestConfig(t *testing.T) {
 	assert.Equal(t, conf.App.PacketSize, uint32(1456))
 	assert.Equal(t, conf.App.LossMaxTTL, uint32(50))
 	assert.Equal(t, conf.App.PublicAddress, "dontlookmeup:5432")
-	assert.Equal(t, conf.App.MaxClockOffset, auth.Duration(30*time.Second))
-	assert.Equal(t, conf.App.DriftTolerance, auth.Duration(80*time.Millisecond))
 
 	assert.Equal(t, conf.API.Enabled, false)
 	assert.Equal(t, conf.API.Address, ":1234")
@@ -34,6 +32,10 @@ func TestConfig(t *testing.T) {
 	assert.Equal(t, conf.Auth.HTTP.Timeout, auth.Duration(time.Second*5))
 	assert.Equal(t, conf.Auth.HTTP.Application, "foo")
 	assert.Equal(t, conf.Auth.HTTP.PasswordParam, "pass")
+
+	assert.Equal(t, conf.MISBSync.MaxClockOffset, auth.Duration(30*time.Second))
+	assert.Equal(t, conf.MISBSync.DriftTolerance, auth.Duration(80*time.Millisecond))
+	assert.Equal(t, conf.MISBSync.WarnOnUndisciplinedClock, false)
 }
 
 func TestDefaultConfig(t *testing.T) {
@@ -48,14 +50,16 @@ func TestDefaultConfig(t *testing.T) {
 	assert.Equal(t, conf.App.PacketSize, uint32(1316))
 	assert.Equal(t, conf.App.LossMaxTTL, uint32(0))
 	assert.Equal(t, conf.App.PublicAddress, "")
-	assert.Equal(t, conf.App.MaxClockOffset, auth.Duration(10*time.Second))
-	assert.Equal(t, conf.App.DriftTolerance, auth.Duration(50*time.Millisecond))
 
 	assert.Equal(t, conf.API.Enabled, true)
 	assert.Equal(t, conf.API.Address, ":8080")
 
 	assert.Equal(t, conf.Auth.Type, "static")
 	assert.Equal(t, conf.Auth.Static.Allow[0], "*")
+
+	assert.Equal(t, conf.MISBSync.MaxClockOffset, auth.Duration(10*time.Second))
+	assert.Equal(t, conf.MISBSync.DriftTolerance, auth.Duration(50*time.Millisecond))
+	assert.Equal(t, conf.MISBSync.WarnOnUndisciplinedClock, true)
 }
 
 func TestParseAddress(t *testing.T) {
