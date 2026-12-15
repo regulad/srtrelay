@@ -37,7 +37,7 @@ func parseFlags(conf *config.Config) {
 	flags.BoolVar(&conf.MISBSync.DoMISBSync, "domisbsync", conf.MISBSync.DoMISBSync,
 		"align published streams by their MISB ST 0604 time stamps, presenting them -targetlatency after capture")
 	flags.DurationVar((*time.Duration)(&conf.MISBSync.TargetLatency), "targetlatency", time.Duration(conf.MISBSync.TargetLatency),
-		"with -domisbsync, the latency of aligned streams from capture; streams that arrive later, or whose time stamps are ahead of the relay's clock, are dropped")
+		"with -domisbsync, the latency of aligned streams from capture; streams that arrive later, or whose time stamps are ahead of the relay's clock, are relayed as they arrive")
 	flags.BoolVar(&conf.MISBSync.WarnOnUndisciplinedClock, "warnonundisciplinedclock", conf.MISBSync.WarnOnUndisciplinedClock,
 		"with -domisbsync, warn at startup if no time client disciplines the relay's clock")
 	flags.StringVar(&conf.Profile.Address, "pprof", "", "enable profiling server on given address")

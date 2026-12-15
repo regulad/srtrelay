@@ -154,9 +154,9 @@ func testPublish(t *testing.T, sync *timesync.Manager) {
 	}
 }
 
-// TestPublish_ClockOffset publishes a stream whose time stamps are days away from the relay's
-// clock: the relay drops it
-func TestPublish_ClockOffset(t *testing.T) {
+// TestPublish_Late publishes a stream whose time stamps are days old, far beyond targetLatency: the
+// relay plays it as it arrives
+func TestPublish_Late(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs in real time")
 	}
@@ -175,24 +175,50 @@ func TestPublish_ClockOffset(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// the corpus was captured at corpus.Start, unless that is today, shift it out of range
-	if d := time.Since(corpus.Start); d < 2*timesync.DefaultTargetLatency && d > -2*timesync.DefaultTargetLatency {
-		t.Skip("the corpus is too recent to be out of range")
+	// the corpus was captured at corpus.Start, beyond targetLatency unless that is today
+	if time.Since(corpus.Start) < 2*timesync.DefaultTargetLatency {
+		t.Skip("the corpus is too recent to be late")
 	}
 	rd := testSocket{ch: make(chan []byte)}
+	done := make(chan error, 1)
+	go func() { done <- s.publish(&srtConn{log: slog.Default(), socket: &rd, streamid: id}) }()
+
+	start := time.Now()
+	send := func(c corpus.Chunk) {
+		time.Sleep(time.Until(start.Add(c.At)))
+		rd.ch <- c.Data
+	}
+	send(chunks[0]) // the stream exists once its first packet is read
+	sub, unsub, err := s.relay.Subscribe(id.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unsub()
+	received := make(chan struct{}, len(chunks))
 	go func() {
-		start := time.Now()
-		for _, c := range chunks {
-			time.Sleep(time.Until(start.Add(c.At)))
-			select {
-			case rd.ch <- c.Data:
-			case <-t.Context().Done():
+		for {
+			buf, err := sub.Read()
+			if err != nil {
 				return
 			}
+			buf.Release()
+			received <- struct{}{}
 		}
 	}()
-	err = s.publish(&srtConn{log: slog.Default(), socket: &rd, streamid: id})
-	if err != timesync.ErrClockOffset {
-		t.Errorf("publish returned %v, want %v", err, timesync.ErrClockOffset)
+	for _, c := range chunks[1:] {
+		send(c)
+		select {
+		case <-received:
+		case <-time.After(100 * time.Millisecond):
+			t.Fatalf("the packet %v in was held back", c.At)
+		}
+	}
+	stats := sync.Statistics()
+	if len(stats) != 1 || stats[0].State != "late" || stats[0].Delay != 0 {
+		t.Errorf("statistics %+v, want one stream, late, not held back", stats)
+	}
+	close(rd.ch)
+	if err := <-done; err != io.EOF {
+		t.Errorf("publish returned %v, want %v", err, io.EOF)
 	}
 }

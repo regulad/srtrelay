@@ -40,10 +40,7 @@ func publish(t *testing.T, r *relay.Relay, m *Manager, name, path string, starte
 		time.Sleep(time.Until(start.Add(c.At)))
 		buf := r.AcquireBuffer()
 		copy(buf.Resize(len(c.Data)), c.Data)
-		if err := s.Write(buf, time.Now()); err != nil {
-			t.Error(err)
-			return
-		}
+		s.Write(buf, time.Now())
 	}
 }
 

@@ -2,7 +2,6 @@ package timesync
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -17,8 +16,9 @@ import (
 type Config struct {
 	// TargetLatency is the latency every aligned stream is presented with, from capture by its
 	// time stamps to presentation by the relay's clock: each packet is held until TargetLatency
-	// after the capture time its stream's clock maps it to. A stream whose latency is beyond it,
-	// or negative because its time stamps are ahead of the relay's clock, is dropped.
+	// after the capture time its stream's clock maps it to. A stream whose latency is beyond it
+	// is presented as it arrives, as close to TargetLatency as it can be, and one whose latency is
+	// negative, because its time stamps are ahead of the relay's clock, passes straight through.
 	TargetLatency time.Duration
 	// Timeout is how long a stream may go without usable time stamps before a warning says so
 	Timeout time.Duration
@@ -48,11 +48,9 @@ var (
 	stateNoClock  = streamState{"no_clock", "passing through, time stamps without a PCR to time them by"}
 	stateAligned  = streamState{"aligned", "aligned"}
 	stateStale    = streamState{"stale", "aligned, no recent time stamps"}
-	stateDropped  = streamState{"dropped", "dropped, time stamps too far from the relay's clock"}
+	stateLate     = streamState{"late", "aligned, later than targetLatency, so each packet goes as it arrives"}
+	stateAhead    = streamState{"ahead", "passing through, time stamps ahead of the relay's clock"}
 )
-
-// ErrClockOffset is returned for a stream whose time stamps are too far from the relay's clock
-var ErrClockOffset = errors.New("time stamps too far from the relay's clock")
 
 // Stream is a published stream that the Manager follows
 type Stream struct {
@@ -61,7 +59,6 @@ type Stream struct {
 	tracker *Tracker
 	line    *DelayLine
 	aligned atomic.Bool // whether its packets are held until TargetLatency after capture
-	dropped atomic.Bool
 
 	// guarded by m.mu
 	state streamState
@@ -110,18 +107,13 @@ func (m *Manager) add(name string, tracker *Tracker) *Stream {
 
 // Write passes a packet that arrived at a time on, taking over the reference to buf. Once the
 // stream is aligned, the packet is held until TargetLatency after the capture time its stream's
-// clock maps it to. It returns ErrClockOffset once the stream has been dropped.
-func (s *Stream) Write(buf *relay.Buffer, at time.Time) error {
-	if s.dropped.Load() {
-		buf.Release()
-		return ErrClockOffset
-	}
+// clock maps it to, which for a late stream has passed already.
+func (s *Stream) Write(buf *relay.Buffer, at time.Time) {
 	due := at
 	if sent, ok := s.tracker.Write(buf.Bytes(), at); ok && s.aligned.Load() {
 		due = sent.Add(s.m.cfg.TargetLatency)
 	}
 	s.line.Push(buf, due)
-	return nil
 }
 
 // Close stops following the stream and closes its output
@@ -148,7 +140,7 @@ func (m *Manager) report(s *Stream, level slog.Level, state streamState, args ..
 // StreamStatistics is a stream's alignment as of the Manager's last evaluation
 type StreamStatistics struct {
 	Name string
-	// State is the stream's state, such as "aligned", "no_stamps" or "dropped"
+	// State is the stream's state, such as "aligned", "no_stamps" or "late"
 	State string
 	// Latency is from capture, by the stream's time stamps, to presentation, by the relay's
 	// clock, if HasLatency
@@ -172,7 +164,7 @@ func (m *Manager) Statistics() []StreamStatistics {
 			HasLatency: s.snap.Ready(),
 		}
 		if s.aligned.Load() && st.HasLatency {
-			st.Delay = m.cfg.TargetLatency - st.Latency
+			st.Delay = max(m.cfg.TargetLatency-st.Latency, 0)
 		}
 		stats = append(stats, st)
 	}
@@ -193,7 +185,7 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 }
 
-// Evaluate aligns, or drops, streams by their trackers' current state
+// Evaluate aligns streams by their trackers' current state
 func (m *Manager) Evaluate(now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -203,9 +195,6 @@ func (m *Manager) Evaluate(now time.Time) {
 }
 
 func (m *Manager) evaluate(s *Stream, now time.Time) {
-	if s.dropped.Load() {
-		return
-	}
 	s.snap = s.tracker.Snapshot()
 	aligned := s.aligned.Load()
 	if !s.snap.Ready() {
@@ -221,18 +210,19 @@ func (m *Manager) evaluate(s *Stream, now time.Time) {
 		return
 	}
 	latency := s.snap.Latency
-	// beyond TargetLatency, the stream arrives too late to be presented at it; below zero, its
-	// time stamps are ahead of the relay's clock, and it would be held back longer than that
-	if latency > m.cfg.TargetLatency || latency < 0 {
+	switch {
+	case latency < 0:
+		// its time stamps are ahead of the relay's clock: held until TargetLatency after them, it
+		// would be held back longer than TargetLatency, so it plays as it arrives
 		s.aligned.Store(false)
-		s.dropped.Store(true)
-		m.report(s, slog.LevelWarn, stateDropped, "latency", latency, "targetLatency", m.cfg.TargetLatency)
-		return
-	}
-	if !aligned {
+		m.report(s, slog.LevelWarn, stateAhead, "latency", latency)
+	case latency > m.cfg.TargetLatency:
+		// it arrives too late to be presented at TargetLatency: its packets are due already, so
+		// each goes as it arrives, and they're held again once it arrives in time
+		s.aligned.Store(true)
+		m.report(s, slog.LevelWarn, stateLate, "latency", latency, "targetLatency", m.cfg.TargetLatency)
+	default:
 		s.aligned.Store(true)
 		m.report(s, slog.LevelInfo, stateAligned, "delay", m.cfg.TargetLatency-latency, "latency", latency)
-	} else if s.state == stateStale {
-		m.report(s, slog.LevelInfo, stateAligned, "delay", m.cfg.TargetLatency-latency)
 	}
 }

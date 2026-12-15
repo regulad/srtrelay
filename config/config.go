@@ -78,8 +78,8 @@ type MISBSyncConfig struct {
 	DoMISBSync bool `toml:"doMisbSync"`
 
 	// The latency of every aligned stream, from capture by its MISB ST 0604 time stamps to
-	// presentation by the relay's clock. Streams that reach the relay later than this, or whose
-	// time stamps are ahead of the relay's clock, are dropped.
+	// presentation by the relay's clock. Streams that reach the relay later than this are relayed
+	// as they arrive, and so are streams whose time stamps are ahead of the relay's clock.
 	TargetLatency auth.Duration `toml:"targetLatency"`
 
 	// With doMisbSync on, warn at startup if no time client disciplines the relay's clock, which

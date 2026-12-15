@@ -132,21 +132,36 @@ func TestManager_ClockOffset(t *testing.T) {
 	late := addArrival(t, m, timed("late", corpus.Streams[0], 20*time.Second))
 	ahead := addArrival(t, m, timed("ahead", corpus.Streams[0], -2*time.Second))
 	m.Evaluate(now0)
+	m.Evaluate(now0.Add(evaluateInterval))
 
-	if ok.dropped.Load() || !ok.aligned.Load() {
-		t.Errorf("ok, within targetLatency: dropped %v, %s", ok.dropped.Load(), ok.state)
+	// a late stream stays aligned, so that its packets go as soon as they're due, which is as they
+	// arrive; one whose time stamps are ahead of the relay's clock passes straight through
+	for _, want := range []struct {
+		s       *Stream
+		aligned bool
+		state   streamState
+	}{{ok, true, stateAligned}, {late, true, stateLate}, {ahead, false, stateAhead}} {
+		if s := want.s; s.aligned.Load() != want.aligned || s.state != want.state {
+			t.Errorf("%s: aligned %v, %s; want aligned %v, %s", s.name, s.aligned.Load(), s.state, want.aligned, want.state)
+		}
 	}
+	for _, state := range []streamState{stateLate, stateAhead} {
+		if n := strings.Count(logs.String(), state.msg); n != 1 {
+			t.Errorf("warned %q %d times, want once:\n%s", state.msg, n, logs)
+		}
+	}
+
+	// once they arrive in time, both are aligned
 	for _, s := range []*Stream{late, ahead} {
-		if !s.dropped.Load() || s.aligned.Load() || s.state != stateDropped {
-			t.Errorf("%s: dropped %v, aligned %v, %s", s.name, s.dropped.Load(), s.aligned.Load(), s.state)
-		}
-		pool := relay.NewBufferPool(4)
-		if err := s.Write(pool.Get(), now0); err != ErrClockOffset {
-			t.Errorf("%s: Write returned %v, want ErrClockOffset", s.name, err)
-		}
+		s.tracker = NewTracker()
+		feedFile(t, s.tracker, corpus.Streams[0].Path(), corpus.Start.Add(3*time.Second))
 	}
-	if n := strings.Count(logs.String(), stateDropped.msg); n != 2 {
-		t.Errorf("warned %d times, want twice:\n%s", n, logs)
+	m.Evaluate(now0.Add(2 * evaluateInterval))
+	checkAligned(t, m, "late", "ahead")
+	for _, s := range []*Stream{late, ahead} {
+		if s.state != stateAligned {
+			t.Errorf("%s: %s, want %s", s.name, s.state, stateAligned)
+		}
 	}
 }
 
@@ -173,8 +188,8 @@ func TestManager_Statistics(t *testing.T) {
 			t.Errorf("%s: %+v, want aligned, with a latency and a delay that add up to %v", name, st, DefaultTargetLatency)
 		}
 	}
-	if st := stats["late"]; st.State != stateDropped.name || !st.HasLatency || st.Delay != 0 || st.Latency <= DefaultTargetLatency {
-		t.Errorf("late: %+v, want dropped, with its latency beyond targetLatency", st)
+	if st := stats["late"]; st.State != stateLate.name || !st.HasLatency || st.Delay != 0 || st.Latency <= DefaultTargetLatency {
+		t.Errorf("late: %+v, want late, not held back, with its latency beyond targetLatency", st)
 	}
 	if st := stats["u"]; st.State != stateNoStamps.name || st.HasLatency || st.Delay != 0 {
 		t.Errorf("u: %+v, want passing through, without a latency", st)
@@ -192,21 +207,10 @@ func TestStream_Write(t *testing.T) {
 	m := NewManager(Config{TargetLatency: time.Since(corpus.Start) + time.Hour})
 	out := make(chan *relay.Buffer, len(chunks))
 	s := m.Add("a", out)
-	pool := relay.NewBufferPool(corpus.ChunkLen)
-	write := func(chunks []corpus.Chunk, start time.Time) {
-		t.Helper()
-		for _, c := range chunks {
-			buf := pool.Get()
-			copy(buf.Resize(len(c.Data)), c.Data)
-			if err := s.Write(buf, start.Add(c.At)); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
 
 	half := len(chunks) / 2
 	start := time.Now().Add(-chunks[half].At)
-	write(chunks[:half], start)
+	writeChunks(s, chunks[:half], start)
 	for range half {
 		receive(t, out, time.Second) // passed straight through
 	}
@@ -215,7 +219,7 @@ func TestStream_Write(t *testing.T) {
 		t.Fatalf("not aligned: %s", s.state)
 	}
 
-	write(chunks[half:], start)
+	writeChunks(s, chunks[half:], start)
 	select {
 	case buf := <-out:
 		buf.Release()
@@ -225,5 +229,49 @@ func TestStream_Write(t *testing.T) {
 	s.Close()
 	if _, ok := <-out; ok {
 		t.Error("output not closed, or a held packet was sent")
+	}
+}
+
+// A stream later than targetLatency stays aligned, and its packets, due already, go as they arrive
+func TestStream_WriteLate(t *testing.T) {
+	chunks, err := corpus.Streams[0].Chunks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if time.Since(corpus.Start) < 2*DefaultTargetLatency {
+		t.Skip("the corpus is too recent to be late")
+	}
+	m := NewManager(Config{})
+	out := make(chan *relay.Buffer, len(chunks))
+	s := m.Add("a", out)
+
+	half := len(chunks) / 2
+	start := time.Now().Add(-chunks[half].At)
+	writeChunks(s, chunks[:half], start)
+	for range half {
+		receive(t, out, time.Second)
+	}
+	m.Evaluate(time.Now())
+	if !s.aligned.Load() || s.state != stateLate {
+		t.Fatalf("aligned %v, %s; want aligned, %s", s.aligned.Load(), s.state, stateLate)
+	}
+
+	writeChunks(s, chunks[half:], start)
+	for range len(chunks) - half {
+		receive(t, out, time.Second)
+	}
+	s.Close()
+	if _, ok := <-out; ok {
+		t.Error("output not closed")
+	}
+}
+
+// writeChunks writes corpus chunks to a stream, as if its first PCR arrived at start
+func writeChunks(s *Stream, chunks []corpus.Chunk, start time.Time) {
+	pool := relay.NewBufferPool(corpus.ChunkLen)
+	for _, c := range chunks {
+		buf := pool.Get()
+		copy(buf.Resize(len(c.Data)), c.Data)
+		s.Write(buf, start.Add(c.At))
 	}
 }

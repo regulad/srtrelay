@@ -268,16 +268,11 @@ func (s *Server) publish(conn *srtConn) error {
 	conn.log.Info("publish")
 
 	// Push read buffers to all clients via the publish channel, through sync if enabled
-	send := func(buf *relay.Buffer) error {
-		pub <- buf
-		return nil
-	}
+	send := func(buf *relay.Buffer) { pub <- buf }
 	if s.config.Sync != nil {
 		stream := s.config.Sync.Add(conn.streamid.Name(), pub)
 		defer stream.Close() // closes pub
-		send = func(buf *relay.Buffer) error {
-			return stream.Write(buf, time.Now())
-		}
+		send = func(buf *relay.Buffer) { stream.Write(buf, time.Now()) }
 	} else {
 		defer close(pub)
 	}
@@ -288,9 +283,7 @@ func (s *Server) publish(conn *srtConn) error {
 
 		if n > 0 {
 			buf.Resize(n)
-			if err := send(buf); err != nil {
-				return err
-			}
+			send(buf)
 		} else {
 			buf.Release()
 		}
